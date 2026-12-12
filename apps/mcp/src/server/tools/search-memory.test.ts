@@ -275,11 +275,10 @@ it("binds a cursor to its search and passes filters to v5 before ranking", async
 			query: "frameworks",
 			namespace: "books",
 			passageLimit: 10,
-			documentId: "doc-1",
 			filter: { field: "author", value: "Jane Doe" },
 		})
 		expect(search.bodies[0]).toMatchObject({
-			documentId: "doc-1",
+			searchMode: "chunks",
 			filter: { field: "author", operator: "eq", value: "Jane Doe" },
 		})
 		const cursor = (first.structuredContent as { nextCursor: string })
@@ -288,8 +287,7 @@ it("binds a cursor to its search and passes filters to v5 before ranking", async
 			query: "frameworks",
 			namespace: "books",
 			cursor,
-			documentId: "doc-2",
-			filter: { field: "author", value: "Jane Doe" },
+			filter: { field: "author", value: "John Roe" },
 		})
 		expect(other.isError).toBe(true)
 		expect(search.bodies).toHaveLength(1)

@@ -100,11 +100,6 @@ export interface MetadataEquality {
 	value: string | number | boolean
 }
 
-export interface SearchScope {
-	filter?: MetadataEquality
-	documentId?: string
-}
-
 export interface Profile {
 	static: string[]
 	dynamic: string[]
@@ -410,10 +405,10 @@ export class SupermemoryClient {
 		}
 	}
 
-	// Always asks for the same top-K so a continuation re-ranks the same window; documentId isn't in the SDK yet.
+	// Always asks for the same top-K so a continuation re-ranks the same window.
 	async searchPassages(
 		query: string,
-		{ filter, documentId }: SearchScope = {},
+		filter?: MetadataEquality,
 	): Promise<{ passages: RankedPassage[]; timing: number }> {
 		this.refuseWhileOutOfCredits("Search request")
 		try {
@@ -427,10 +422,7 @@ export class SupermemoryClient {
 					include: { documents: true },
 					...(filter && { filter: toFilterExpression(filter) }),
 				},
-				{
-					maxRetries: 0,
-					...(documentId && { additionalBodyParameters: { documentId } }),
-				},
+				{ maxRetries: 0 },
 			)
 			const passages = result.results.flatMap((hit): RankedPassage[] => {
 				if (!hit.chunk) return []
@@ -447,14 +439,6 @@ export class SupermemoryClient {
 			})
 			return { passages, timing: result.searchTime }
 		} catch (error) {
-			if (documentId && isNotFound(error)) {
-				throw Object.assign(
-					new Error(
-						`No document with ID "${documentId}" in space "${this.namespace}". Use a document ID from list_documents or from a search_memory result in that space.`,
-					),
-					{ status: 404 },
-				)
-			}
 			this.handleOperationError("Search request", error)
 		}
 	}

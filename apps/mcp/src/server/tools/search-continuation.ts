@@ -6,7 +6,7 @@ export const DONE_OFFSET = -1
 export const FAILED_OFFSET = -2
 
 export const STALE_CURSOR =
-	"This cursor belongs to a different search. Pass the same query, namespace or namespaces, filter and documentId as the search that returned it, or search again without cursor."
+	"This cursor belongs to a different search. Pass the same query, namespace or namespaces and filter as the search that returned it, or search again without cursor."
 
 export interface ContinuationState {
 	limit: number

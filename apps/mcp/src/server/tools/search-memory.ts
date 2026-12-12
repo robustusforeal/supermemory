@@ -74,7 +74,6 @@ interface SearchArgs {
 	passageLimit?: number
 	cursor?: string
 	filter?: MetadataEquality
-	documentId?: string
 }
 
 export function register(deps: Deps) {
@@ -113,7 +112,7 @@ export function register(deps: Deps) {
 			.max(2000)
 			.optional()
 			.describe(
-				"nextCursor from the previous search_memory result, to get the next passages. Repeat the same query, spaces, filter and documentId.",
+				"nextCursor from the previous search_memory result, to get the next passages. Repeat the same query, spaces and filter.",
 			),
 		filter: z
 			.object({
@@ -128,15 +127,7 @@ export function register(deps: Deps) {
 			})
 			.optional()
 			.describe(
-				"Only search sources whose metadata field equals value, applied before ranking. Example: {field: 'author', value: 'Jane Doe'}.",
-			),
-		documentId: z
-			.string()
-			.min(1)
-			.max(255)
-			.optional()
-			.describe(
-				"Only search the passages of this one document, applied before ranking. Use a document ID from list_documents or a search result. Returns passages only.",
+				"Only search sources whose metadata field equals value, applied before ranking. Examples: {field: 'title', value: 'Affect Regulation Guide'}, {field: 'author', value: 'Jane Doe'}.",
 			),
 		...legacyNamespaceInput,
 	})
@@ -145,7 +136,7 @@ export function register(deps: Deps) {
 		"search_memory",
 		{
 			title: "Search Memories and Documents",
-			description: `Search extracted memories and document passages together in one space, including SuperRAG sources. Only results contain memory IDs for forget_memory. If a passage has no matching memory ID and the user wants to forget a fact, use list_memories in the same space to look for it. Document IDs are for get_document, not forget_memory. Call get_profile for the space profile. Resolve a named space with list_spaces and pass namespace; otherwise use the active space. When the user names several spaces, pass their keys in namespaces instead: results come back grouped by space, and each space is a separate metered search. For more passages, set passageLimit (up to ${MAX_PASSAGES} per space); passages come from each space's top ${PASSAGE_TOP_K} matches and long ones are shortened, so read more of the source with get_document. When nextCursor is returned and the user wants more, call again with the same arguments plus cursor. Each continuation runs the search again, one more metered search per space that still has passages, and the ranking can shift between calls: it is not stable paging. To search only one book, pass documentId; to search one author or other tagged sources, pass filter on document metadata.`,
+			description: `Search extracted memories and document passages together in one space, including SuperRAG sources. Only results contain memory IDs for forget_memory. If a passage has no matching memory ID and the user wants to forget a fact, use list_memories in the same space to look for it. Document IDs are for get_document, not forget_memory. Call get_profile for the space profile. Resolve a named space with list_spaces and pass namespace; otherwise use the active space. When the user names several spaces, pass their keys in namespaces instead: results come back grouped by space, and each space is a separate metered search. For more passages, set passageLimit (up to ${MAX_PASSAGES} per space); passages come from each space's top ${PASSAGE_TOP_K} matches and long ones are shortened, so read more of the source with get_document. When nextCursor is returned and the user wants more, call again with the same arguments plus cursor. Each continuation runs the search again, one more metered search per space that still has passages, and the ranking can shift between calls: it is not stable paging. To scope a search to one book, pass the namespace that holds it, or pass filter on a document metadata field such as title or author; the filter applies before ranking.`,
 			inputSchema,
 			outputSchema: searchMemoryOutputSchema,
 			annotations: READ_ONLY_TOOL_ANNOTATIONS,
@@ -168,9 +159,7 @@ export function register(deps: Deps) {
 						]
 					: [await deps.resolveNamespace(explicit)]
 				const passageMode =
-					args.passageLimit !== undefined ||
-					args.cursor !== undefined ||
-					args.documentId !== undefined
+					args.passageLimit !== undefined || args.cursor !== undefined
 				if (!passageMode && !args.namespaces) {
 					return await searchOne(deps, args, namespaces[0] as string)
 				}
@@ -243,7 +232,6 @@ async function searchMany(
 		namespaces,
 		args.query,
 		args.filter ?? null,
-		args.documentId ?? null,
 	])
 	const previous = args.cursor
 		? decodeCursor(args.cursor, binding, MAX_PASSAGES)
@@ -278,10 +266,7 @@ async function searchMany(
 						timing: found.timing,
 					}
 				}
-				const found = await client.searchPassages(args.query, {
-					filter: args.filter,
-					documentId: args.documentId,
-				})
+				const found = await client.searchPassages(args.query, args.filter)
 				const drifted =
 					previous !== undefined &&
 					(await rankPrefix(
@@ -596,7 +581,7 @@ function continuationLines(
 	if (nextCursor)
 		lines.push(
 			"",
-			`More passages remain. To see them, call search_memory again with the same query, ${several ? "namespaces" : "space"}, filter and documentId, plus cursor: "${nextCursor}". That runs the search again as another metered search, and the ranking can shift in between.`,
+			`More passages remain. To see them, call search_memory again with the same query, ${several ? "namespaces" : "space"} and filter, plus cursor: "${nextCursor}". That runs the search again as another metered search, and the ranking can shift in between.`,
 		)
 	return lines
 }
